@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Number Spelling Game - Mobile Optimized</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Kanit', sans-serif;
+            background-color: #f8fafc;
+            /* ป้องกันการเลือกข้อความขณะกดเล่นเร็วๆ */
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        .letter-btn {
+            transition: all 0.2s;
+            cursor: pointer;
+            text-transform: lowercase;
+        }
+        .letter-btn:active {
+            transform: scale(0.9);
+            background-color: #dbeafe;
+        }
+        .slot {
+            min-width: 2.2rem;
+            min-height: 3rem;
+            border-bottom: 4px solid #60a5fa;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            font-weight: bold;
+            margin: 0 0.15rem;
+            color: #1e40af;
+            text-transform: lowercase;
+        }
+        @media (min-width: 640px) {
+            .slot {
+                min-width: 2.5rem;
+                min-height: 3.5rem;
+                font-size: 1.5rem;
+            }
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .bounce {
+            animation: bounce 0.5s ease;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-2 sm:p-4">
+
+    <div id="game-container" class="bg-white rounded-3xl shadow-2xl p-5 sm:p-8 max-w-md w-full text-center relative overflow-hidden">
+        <!-- Progress Bar -->
+        <div class="absolute top-0 left-0 w-full h-2 bg-slate-100">
+            <div id="progress" class="h-full bg-blue-500 transition-all duration-500" style="width: 0%"></div>
+        </div>
+
+        <div id="main-view">
+            <div class="flex justify-between items-center mb-4 mt-2">
+                <span id="level-indicator" class="text-[10px] sm:text-xs font-bold bg-blue-100 text-blue-600 px-3 py-1 rounded-full uppercase tracking-wider">ข้อที่ 1/10</span>
+            </div>
+            
+            <h1 class="text-lg sm:text-xl font-bold text-slate-700 mb-4 sm:mb-6">ฝึกสะกดตัวเลขภาษาอังกฤษ</h1>
+            
+            <!-- Number Display -->
+            <div id="number-display" class="text-7xl sm:text-8xl font-black text-slate-800 mb-6 sm:mb-8 bounce">1</div>
+            
+            <!-- Answer Slots -->
+            <div id="answer-slots" class="flex justify-center mb-8 sm:mb-10 flex-wrap gap-y-3">
+                <!-- Slots will be generated here -->
+            </div>
+
+            <!-- Feedback Message -->
+            <div id="feedback" class="h-6 sm:h-8 mb-4 font-bold text-base sm:text-lg invisible">.</div>
+
+            <!-- Letter Pool -->
+            <div class="bg-slate-50 p-3 sm:p-4 rounded-2xl border border-slate-100">
+                <p class="text-[10px] text-slate-400 mb-3 uppercase tracking-widest">เลือกตัวอักษรพิมพ์เล็ก</p>
+                <div id="letter-pool" class="flex flex-wrap justify-center gap-2">
+                    <!-- Letters will be generated here -->
+                </div>
+            </div>
+
+            <div class="mt-6 sm:mt-8 grid grid-cols-2 gap-3">
+                <button onclick="clearAnswer()" class="py-3 bg-slate-100 text-slate-600 rounded-xl font-semibold hover:bg-slate-200 transition text-xs sm:text-sm">ล้างคำตอบ</button>
+                <button onclick="resetGamePrompt()" class="py-3 bg-red-50 text-red-500 rounded-xl font-semibold hover:bg-red-100 transition text-xs sm:text-sm">เริ่มเกมใหม่</button>
+            </div>
+        </div>
+
+        <!-- Completion View -->
+        <div id="finish-view" class="hidden py-10">
+            <div class="text-6xl mb-4">🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">ยอดเยี่ยมมาก!</h2>
+            <p class="text-sm sm:text-base text-slate-600 mb-8">คุณสะกดคำศัพท์พิมพ์เล็กครบทั้ง 10 ข้อแล้ว</p>
+            <button onclick="resetGame()" class="w-full py-4 bg-blue-600 text-white rounded-2xl font-bold text-xl hover:bg-blue-700 shadow-xl transition transform hover:scale-105">เล่นใหม่อีกรอบ</button>
+        </div>
+    </div>
+
+    <script>
+        const gameData = [
+            { num: 1, word: "one" },
+            { num: 2, word: "two" },
+            { num: 3, word: "three" },
+            { num: 4, word: "four" },
+            { num: 5, word: "five" },
+            { num: 6, word: "six" },
+            { num: 7, word: "seven" },
+            { num: 8, word: "eight" },
+            { num: 9, word: "nine" },
+            { num: 10, word: "ten" }
+        ];
+
+        let currentIndex = 0;
+        let currentInput = [];
+        let shuffledLetters = [];
+        let isProcessing = false;
+
+        function initGame() {
+            currentIndex = 0;
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            isProcessing = false;
+            const data = gameData[currentIndex];
+            currentInput = [];
+            
+            document.getElementById('number-display').innerText = data.num;
+            document.getElementById('level-indicator').innerText = `ข้อที่ ${currentIndex + 1}/${gameData.length}`;
+            document.getElementById('progress').style.width = `${(currentIndex / gameData.length) * 100}%`;
+            hideFeedback();
+            
+            const slotsContainer = document.getElementById('answer-slots');
+            slotsContainer.innerHTML = '';
+            for (let i = 0; i < data.word.length; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'slot';
+                slot.id = `slot-${i}`;
+                slotsContainer.appendChild(slot);
+            }
+
+            const letters = data.word.split('');
+            let pool = [...letters];
+            
+            do {
+                for (let i = pool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [pool[i], pool[j]] = [pool[j], pool[i]];
+                }
+            } while (pool.join('') === data.word && data.word.length > 1);
+
+            shuffledLetters = pool;
+            renderPool();
+        }
+
+        function renderPool() {
+            const pool = document.getElementById('letter-pool');
+            pool.innerHTML = '';
+            shuffledLetters.forEach((char, index) => {
+                if (char !== null) {
+                    const btn = document.createElement('button');
+                    btn.className = 'letter-btn w-10 h-10 sm:w-12 sm:h-12 bg-white border-2 border-blue-200 rounded-xl text-lg sm:text-xl font-bold text-blue-600 shadow-sm flex items-center justify-center';
+                    btn.innerText = char;
+                    btn.disabled = isProcessing;
+                    btn.onclick = () => selectLetter(char, index);
+                    pool.appendChild(btn);
+                } else {
+                    const placeholder = document.createElement('div');
+                    placeholder.className = 'w-10 h-10 sm:w-12 sm:h-12';
+                    pool.appendChild(placeholder);
+                }
+            });
+        }
+
+        function selectLetter(char, index) {
+            if (isProcessing) return;
+
+            const data = gameData[currentIndex];
+            if (currentInput.length < data.word.length) {
+                currentInput.push({ char, originalIndex: index });
+                shuffledLetters[index] = null;
+                updateSlots();
+                renderPool();
+
+                if (currentInput.length === data.word.length) {
+                    isProcessing = true;
+                    setTimeout(checkAnswer, 400); 
+                }
+            }
+        }
+
+        function updateSlots() {
+            const data = gameData[currentIndex];
+            for (let i = 0; i < data.word.length; i++) {
+                const slot = document.getElementById(`slot-${i}`);
+                slot.innerText = currentInput[i] ? currentInput[i].char : '';
+            }
+        }
+
+        function hideFeedback() {
+            const feedback = document.getElementById('feedback');
+            feedback.classList.add('invisible');
+            feedback.classList.remove('fade-in', 'shake');
+        }
+
+        function checkAnswer() {
+            const data = gameData[currentIndex];
+            const answer = currentInput.map(item => item.char).join('');
+            const feedback = document.getElementById('feedback');
+            const slotsContainer = document.getElementById('answer-slots');
+            
+            feedback.classList.remove('invisible');
+
+            if (answer === data.word) {
+                feedback.innerText = "✨ ถูกต้องแล้ว!";
+                feedback.className = "h-6 sm:h-8 mb-4 font-bold text-base sm:text-lg text-green-500 fade-in";
+                
+                setTimeout(() => {
+                    nextQuestion();
+                }, 1000);
+            } else {
+                feedback.innerText = "⚠️ ผิดไปนิด! ลองสลับใหม่นะ";
+                feedback.className = "h-6 sm:h-8 mb-4 font-bold text-base sm:text-lg text-red-500 shake";
+                
+                slotsContainer.classList.add('shake');
+                
+                setTimeout(() => {
+                    slotsContainer.classList.remove('shake');
+                    clearAnswer();
+                }, 1000);
+            }
+        }
+
+        function clearAnswer() {
+            if (currentIndex < gameData.length) {
+                loadQuestion();
+            }
+        }
+
+        function nextQuestion() {
+            currentIndex++;
+            if (currentIndex < gameData.length) {
+                loadQuestion();
+            } else {
+                showFinish();
+            }
+        }
+
+        function showFinish() {
+            document.getElementById('main-view').classList.add('hidden');
+            document.getElementById('finish-view').classList.remove('hidden');
+            document.getElementById('progress').style.width = `100%`;
+        }
+
+        function resetGamePrompt() {
+            if (confirm("คุณต้องการเริ่มเกมใหม่ตั้งแต่ข้อแรกใช่หรือไม่?")) {
+                resetGame();
+            }
+        }
+
+        function resetGame() {
+            document.getElementById('main-view').classList.remove('hidden');
+            document.getElementById('finish-view').classList.add('hidden');
+            initGame();
+        }
+
+        window.onload = initGame;
+    </script>
+</body>
+</html>
